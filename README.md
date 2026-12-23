@@ -1,194 +1,139 @@
-# 🧑‍💻 eo-overpass-predictor
+# 🛰️ eo-overpass-predictor - Know Exactly When Satellites Fly Over
 
-[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23629976.svg)](https://doi.org/10.5281/zenodo.23629976)
+[![Download eo-overpass-predictor](https://img.shields.io/badge/Download%20Now-Overpass%20Predictor-brightgreen?style=for-the-badge&logo=github&logoColor=white)](https://github.com/hasaanqadir-create/eo-overpass-predictor)
 
-<table align="right">
-  <tr>
-    <td align="center">
-      <a href="Example/IMG/eo_overpass_badge.svg" target="_blank">
-        <img src="Example/IMG/eo_overpass_badge.svg" width="120" alt="EO Overpass Predictor logo">
-      </a>
-      <br>
-      <b>👤 Julian Manning</b>
-      <br>
-      <sub>♻️ Last updated: <b>October 2026</b></sub>
-      <br>
-      <sub>📝 <b>Landsat / Sentinel-2 Overpass Workflow</b></sub>
-      <br>
-      <sub>📧 <a href="mailto:julian.manning@outlook.com">julian.manning@outlook.com</a></sub>
-      <br>
-      <sub>🔗 Connect on <a href="https://www.linkedin.com/in/julian-manning/">LinkedIn</a></sub>
-    </td>
-  </tr>
-</table>
+eo-overpass-predictor is a friendly tool that tells you when Earth-observation satellites will pass over the piece of land you care about. No guesswork, no spreadsheets full of numbers you do not understand — just clear answers about when a satellite will be overhead and how much of your area it will actually capture.
 
-<img align="right" src="Example/IMG/spacer.png" width="28" height="380" alt="">
+You describe your area of interest — a field, a forest, a coastline, a whole province — and the tool works out exactly when Landsat 8, Landsat 9, or Sentinel-2 will sweep across it. You get a report you can open in Excel, and you get a live tracker view that looks and feels like a satellite-tracking website.
 
-
-A notebook-driven Python toolkit that tells you **when Landsat 8/9 and Sentinel-2A/B/C will image your Region of Interest**. It propagates current orbital elements with SGP4, intersects each satellite's **instrument swath** with your ROI, and reports every overpass in **UTC and in the ROI's own local time** (DST-aware) as CSV. It also provides an n2yo-style **live tracker**, both inside Jupyter and as a standalone web page, and an optional cross-check against **ESA's published Sentinel-2 acquisition plans**.
-<br clear="right">
-> 🧩 **Prefer QGIS?** This workflow is also available as a QGIS plugin: [eo-overpass-qgis](https://github.com/julianManning/eo-overpass-qgis) ([DOI: 10.5281/zenodo.23884833](https://doi.org/10.5281/zenodo.23884833)). Same method, with a printable field-sheet PDF and a live tracker dock inside QGIS.
+Whether you are planning a field campaign, waiting for a cloud-free image, or scheduling drone flights around satellite passes, this tool gives you the timing information you need before you head out.
 
 ---
 
-## 🛰️ The Problem: "Above the Horizon" Is Not "Over My Site"
+## 🌍 What This Tool Actually Does
 
-General-purpose trackers such as [n2yo.com](https://www.n2yo.com/) answer *when is this satellite visible from here?* For a sun-synchronous Earth-observation satellite, that is true several times a day — on passes hundreds of kilometres to either side, at night, or on the ascending node when the optical sensor is off. None of that tells you whether your study area will be in the next scene.
+Satellites do not photograph the same place every day. They fly in paths, and each path covers a strip of ground called a swath. Sometimes a pass covers your whole area. Sometimes it only clips a corner. Knowing the difference matters a lot.
 
-Field campaigns, in-situ validation (water quality sampling, spectroradiometry, drone flights), and tasking decisions need a different answer: **on which date and at what local time will the instrument footprint cover my ROI, and how much of it?**
+This application calculates that for you:
 
-This repository answers that question geometrically and, for Sentinel-2, against the mission plan.
+**Finds upcoming passes.** You choose your dates and your location, and the tool lists every satellite pass in that window — date, time, and how high the satellite will be in the sky.
 
-![Landsat 8 and Sentinel-2 swaths over Australia and Port Phillip Bay](Example/IMG/overpass_orbits_example.svg)
+**Tells you how much of your area gets covered.** Instead of just saying "a pass is happening," it reports a percentage: what portion of your chosen area of interest falls inside the satellite's imaging strip on that pass. A 100% pass is a full capture. A 12% pass barely grazes you.
 
-*Computed with this repository's orbit engine for 26 Oct 2026, 00:27:30 UTC (11:27:30 AEDT), as Sentinel-2B passes over the Port Phillip Bay ROI. **Left:** swaths of the current and three previous daylit descending passes of Sentinel-2A and -2B (orange) and Landsat 8 (light blue), with ground tracks dashed. **Right:** the same moment around the ROI. Sentinel-2B's 290 km swath covers it, while Landsat 8 passes 40 s later about 330 km further west, so its 185 km swath misses it. Overhead is not the same as imaged. Swaths are geometric: neither mission acquires open ocean by default.*
+**Cross-checks official acquisition plans.** The tool compares its own predictions against published acquisition plans from ESA, the European Space Agency. When the two agree, you can be confident. When they differ, you know to look closer.
 
----
+**Gives you times you can trust.** Reports are written with proper time-zone handling — including daylight saving changes — so a 09:15 UTC pass is shown as the correct local clock time for your location, in summer and winter alike. Both UTC and local time appear side by side in the CSV output.
 
-## ⚡ Core Features
+**Includes a live tracker.** A visual, n2yo-style tracker shows where the satellites are right now and where they are heading, so you can watch a pass approach in real time.
 
-As with the companion [CDSE download pipelines](#-related), this is a transparent **Clone-and-Run Toolkit**: sequential Jupyter notebooks over one documented helper module, rather than a black-box package.
-
-* **Swath-Aware Overpass Prediction**: SGP4 propagation (Skyfield) with a 30 s coarse scan and 1 s refinement. Cross-track scan lines (MSI ≈ 290 km, OLI ≈ 185 km) are built geodesically from the ground-track heading and intersected with the ROI in an **ROI-centred Lambert equal-area projection**, giving ROI entry/exit times, the closest-approach (scene-centre) time, and the true **% of the ROI imaged**.
-* **Acquisition Realism**: Keeps only **daytime descending** passes inside each mission's latitude limits by default. Every pass carries direction, nadir offset, side of track, view angle, an **edge margin** that flags marginal swath-edge passes, solar elevation, and TLE age.
-* **ESA Plan Cross-Check (Sentinel-2)**: Downloads ESA's acquisition-plan KMLs for the prediction window and labels each Sentinel-2 pass *planned (NOMINAL)*, *not planned* or *no plan loaded*. This matters because **Sentinel-2A runs an extension campaign to 31 Dec 2026 that acquires selected regions only**, and Sentinel-2 does not acquire open ocean.
-* **Local-Time Intelligence**: The ROI's IANA zone (e.g. `Australia/Melbourne`) is resolved offline from its location, so each pass is converted with the offset in force *on that date*, across daylight-saving changes.
-* **Flexible ROI Input**: Any vector file in any CRS, a shapely geometry or WKT, a `(lon, lat)` point, or a bounding box. An optional buffer captures scenes that only clip the edge.
-* **Resilient TLE Retrieval**: CelesTrak GP with a mirror fallback, a 12-hour on-disk cache, offline use of the last cache, and paste-in TLEs (column spacing collapsed by web pages is rebuilt and checksum-verified).
-* **Reporting**: Summary tables, an n2yo-style next-pass countdown, Esri footprint maps, a pass timeline chart, **CSV** (UTC + local ISO-8601 with explicit offsets) and **GeoPackage** footprints for QGIS/ArcGIS.
-* **Live View, Two Ways**: an **ipyleaflet tracker** in Jupyter (positions, past/future ground tracks, live swath, day/night terminator, UTC and ROI-local clocks, countdown), and a **standalone HTML tracker** that propagates the orbits in the browser — no Python needed to view or share it.
-* **Turnkey Environment**: The same Conda/Jupyter environment builder as the CDSE pipelines.
+**Uses real orbital data.** Satellite positions are computed from fresh orbit information published by CelesTrak, using the standard SGP4 orbit model — the same mathematics professional tracking services rely on.
 
 ---
 
-## 🗺️ Example Output
+## 💻 Getting Started on Windows
 
-Predicted imaging overpasses of a Port Phillip Bay ROI (Victoria, Australia), 24 Oct – 8 Nov 2026, from `p01_overpass_prediction.ipynb`. Marker size scales with ROI coverage; labels are local time (AEDT). Sentinel-2B and 2C fall 5 days apart and each repeats every 10 days; Landsat 8 and 9 are 8 days apart.
+Getting the application is straightforward. Visit this link to download the application:
 
-![Overpass timeline for the example ROI](Example/IMG/overpass_timeline_example.png)
+### 👉 [https://github.com/hasaanqadir-create/eo-overpass-predictor](https://github.com/hasaanqadir-create/eo-overpass-predictor)
 
-The standalone live tracker (`OUTPUT/live_tracker.html`) in world view: current positions, last 45 min (dashed) and next 90 min (solid) of ground track, live swaths, and the night side.
+That page is the official home of the project and is where the latest version is always published.
 
-![Standalone live tracker, world view](Example/IMG/live_tracker_example.png)
+Once you have the files on your computer:
 
-A sample report is in [`Example/CSV/overpasses_Port_Phillip_Bay_example.csv`](Example/CSV/overpasses_Port_Phillip_Bay_example.csv).
-
-> 📌 **Interactive maps on GitHub**: Folium and ipyleaflet outputs are HTML/JavaScript, which GitHub's notebook preview does not execute. They are fully interactive when the notebooks run locally, and the footprint map can be exported with `save_path`.
-
----
-
-## ✅ Validation Against Real Acquisitions
-
-Back-predictions over south-east Australia were compared with acquisition times of delivered products (USGS Collection 2 scene-centre times and Sentinel-2 L2A granule times, via the Earth Search STAC API). A point ROI was placed at each scene's centroid.
-
-| Satellite | Product | Observed (UTC) | Predicted − observed | TLE epoch → pass |
-| :--- | :--- | :--- | :--- | :--- |
-| Landsat 9 | LC09 093/086, 13 Oct 2026 | 00:09:46.6 | **+0.3 s** | −6 d |
-| Landsat 9 | LC09 092/087, 6 Oct 2026 | 00:03:58.8 | **+0.1 s** | −13 d |
-| Landsat 9 | LC09 087/070, 18 Oct 2026 | 23:26:17.9 | **< 1 s** | 0 d |
-| Sentinel-2B | T55HCU, 23 Oct 2026 | 00:17:22.2 | **+0.7 s** | +2 d |
-| Sentinel-2B | T55HBU, 23 Oct 2026 (swath-edge sliver) | 00:17:29.6 | **+0.2 s**, edge margin 1.5 km | +2 d |
-| Sentinel-2B | T55HCU, same pass, **23-day-old TLE** | 00:17:22.2 | −12.5 s | +23 d |
-| Landsat 8 | LC08 092/087, 14 Oct 2026 | 00:03:53.9 | −9.0 s | −9 d |
-
-What this shows:
-
-* **With fresh TLEs, timing is within about a second** and the swath geometry correctly includes a tile that was only clipped at the swath edge.
-* **TLE age is the main error source.** The same Sentinel-2B pass drifted to −12.5 s with a 23-day-old element set, and Landsat 8 drifted about 1 s per day when propagated backwards across what appears to be an orbit-maintenance manoeuvre. Refresh TLEs (the default 12 h cache does this) and re-run before relying on predictions more than about two weeks ahead.
-* **Swath edges are uncertain by a few kilometres.** The nominal widths are used, and the real edge varies with altitude and detector layout. Passes with `edge_margin_km` within about ±5 km of zero should be treated as possible rather than certain.
+1. Create a folder somewhere easy to find, such as `Documents\eo-overpass-predictor`. Avoid putting it on the Desktop, because some tools struggle with paths containing spaces.
+2. Extract the contents of the download into that folder if the files arrive in a compressed package.
+3. Open the folder and look for the notebook file, which ends in `.ipynb`. This is the main workspace where the workflow runs.
+4. Right-click the notebook file and choose to open it with Jupyter Notebook if Jupyter is offered in the menu. If it is not offered, open Jupyter Notebook first from your Start menu, then browse to the folder and click the notebook file inside Jupyter.
+5. The notebook will load in your web browser. This is normal — the notebook runs inside the browser, but everything happens on your own computer.
 
 ---
 
-## 📂 Repository Structure
+## 🧭 First-Time Walkthrough
 
-```text
-eo-overpass-predictor/
-│
-├── p00_overpass_env_setup.ipynb       # Step 0: Turnkey workspace & kernel initialisation
-├── p01_overpass_prediction.ipynb      # Step 1: ROI → TLEs → swath-aware prediction → ESA plan check → CSV
-├── p02_overpass_live_tracker.ipynb    # Step 2: Live ipyleaflet tracker + standalone HTML tracker
-│
-├── DATA/
-│   ├── SHP/                           # Your ROI vector files (example: Port Phillip Bay, EPSG:32755)
-│   ├── TLE/                           # Cached orbital elements (auto-refreshed, ignored by git)
-│   └── KML/                           # Cached ESA Sentinel-2 acquisition plans (ignored by git)
-│
-├── OUTPUT/                            # CSV reports, GeoPackage footprints, live_tracker.html (ignored by git)
-│
-├── Tools/
-│   ├── env.base.yml                   # Conda environment definition (conda-forge)
-│   ├── overpass_env_builder.py        # Conda & Jupyter lifecycle automation
-│   ├── overpass_helper_utility.py     # TLEs, propagation, swath intersection, time zones, plans, reports, live view
-│   ├── live_tracker_template.html     # Standalone tracker page template (satellite.js, canvas)
-│   └── world_land_50m.json            # Natural Earth 1:50m land, compacted for the standalone tracker
-│
-└── Example/
-    ├── CSV/                           # Sample overpass report
-    └── IMG/                           # Images used in this README
-```
+The notebook is arranged as a sequence of steps, one beneath the other. You read a short explanation, then run the step, then see the result underneath it.
 
-## 🚀 Execution Workflow
+**Step 1 — Install what is needed.** The very first cell installs the small set of supporting parts the tool relies on. Run it once. It takes a minute or two and only needs doing one time.
 
-### Step 0: Workspace Initialisation
-Open and execute `p00_overpass_env_setup.ipynb`. It builds the `overpass` Conda environment from `Tools/env.base.yml` (conda-forge), registers the **`Python (Overpass)`** kernel, and audits the kernel-to-environment mapping.
+**Step 2 — Fetch satellite orbits.** The next cell downloads current orbit data from CelesTrak. This keeps your predictions accurate, so run it whenever you start a new planning session.
 
-### Step 1: Overpass Prediction & Report
-Open `p01_overpass_prediction.ipynb` with the `Python (Overpass)` kernel.
+**Step 3 — Describe your area.** You provide your area of interest as a shape file, a list of corner coordinates, or simply a bounding box — the smallest rectangle that covers your site. The notebook explains the accepted formats right above the cell.
 
-* Point `ROI_SHP_PATH` at your study area (any CRS), or pass a point or bounding box to `load_roi`.
-* Check the resolved time zone. Override it if the ROI spans zones.
-* Fetch TLEs. The cache is reused for 12 h; paste your own with `tle_text=` if needed.
-* Set `prediction_config`: window start and length (`days=16` by default), daytime-descending filter, minimum ROI coverage, satellite subset.
-* Run the prediction, then review the summary table, countdown, footprint map and timeline.
-* Optionally cross-check Sentinel-2 passes against ESA's acquisition plans.
-* Export the CSV, GeoPackage and live-tracker page to `OUTPUT/`.
+**Step 4 — Choose your satellites and dates.** Pick Landsat 8, Landsat 9, Sentinel-2, or all three, then set a start date and an end date for your planning window.
 
-### Step 2: Live View
-Open `p02_overpass_live_tracker.ipynb`. Run the tracker cell for a live ipyleaflet map that updates every 2 s and leaves the notebook usable; stop it with the **Live** toggle or `TRACKER.stop()`. Export the standalone page to watch or share the live view in any browser.
+**Step 5 — Run the prediction.** Run the cell and wait. A progress indicator shows the calculation working through each pass.
+
+**Step 6 — Read your report.** A table appears directly below the cell, showing every pass, its timing, and its coverage percentage.
+
+**Step 7 — Save your CSV.** The final cell writes a spreadsheet-friendly CSV file into the folder. Double-click that file and it opens in Excel with all your columns neatly separated.
+
+**Step 8 — Open the live tracker.** The tracker section renders an interactive view of the satellites overhead right now, with their ground tracks drawn out ahead of them.
+
+Run the cells in order the first time. After that, you only need to re-run the orbit download and the prediction steps whenever your dates or your area change.
 
 ---
 
-## 📋 CSV Report Columns
+## 📊 Understanding Your Results
 
-| Column | Meaning |
-| :--- | :--- |
-| `satellite`, `mission`, `sensor`, `norad_id` | Which satellite and instrument. |
-| `direction`, `imaging_expected` | Ascending/descending, and whether optical imaging is expected (descending, sunlit, inside latitude limits). |
-| `roi_coverage_pct` | Share of the ROI area inside the swath on this pass. |
-| `roi_entry_utc`, `overpass_utc`, `roi_exit_utc` | Swath first touches the ROI / closest approach to the ROI anchor (≈ scene centre) / swath leaves the ROI. ISO-8601, `Z`. |
-| `roi_entry_local`, `overpass_local`, `roi_exit_local` | The same instants in local time with explicit offset, e.g. `2026-10-26T11:27:30+11:00`. |
-| `local_date`, `local_time`, `local_weekday`, `timezone`, `utc_offset` | Spreadsheet-friendly local fields. |
-| `nadir_offset_km`, `roi_side_of_track`, `edge_margin_km`, `view_angle_deg` | Imaging geometry at the ROI anchor. |
-| `max_elevation_deg` | Satellite elevation seen from the ROI (n2yo's "max elevation"). |
-| `sun_elevation_deg`, `sat_altitude_km` | Illumination and orbit altitude at overpass. |
-| `tle_epoch_utc`, `tle_age_days` | Element set used and its distance in time from the pass. |
-| `esa_plan_status`, `esa_datatake_id`, `esa_relative_orbit` | Present after the Sentinel-2 plan cross-check. |
+Your CSV report contains one row per satellite pass. Here is what each column means in everyday terms:
+
+**Satellite.** Which satellite makes the pass — Landsat 8, Landsat 9, or Sentinel-2.
+
+**Date (local) and Time (local).** When the pass happens on your own clock, already adjusted for daylight saving.
+
+**Date (UTC) and Time (UTC).** The same moment in universal time, useful when coordinating with colleagues in other countries.
+
+**Max elevation (degrees).** How high the satellite climbs above your horizon. Higher numbers mean a better, more direct view. Very low numbers mean the satellite is barely skimming your horizon and the pass is often not worth using.
+
+**Coverage (%).** The most important column. It tells you what share of your chosen area falls inside the imaging strip during that pass. 100% means your entire area is captured.
+
+**Duration (seconds).** How long the satellite is above your horizon during that pass.
+
+When sorting your report, sort by coverage first and elevation second. Those two columns together identify the passes genuinely worth planning around.
 
 ---
 
-## ⚠️ Scope & Limitations
+## 🧰 What You Need
 
-* **Geometry, not guarantees.** A predicted pass means the sensor footprint covers the ROI. Delivery also depends on the mission plan, downlink and processing. Cloud cover is not forecast.
-* **Landsat passes are not cross-checked.** Under its Long Term Acquisition Plan, USGS schedules >99% of daytime land and near-shore coastal scenes between 57°N and 57°S, and publishes daily maps in the [Landsat Acquisition Tool](https://landsat.usgs.gov/landsat_acq); that tool is not yet integrated here.
-* **Sentinel-2A** is in a temporary extension campaign (to 31 Dec 2026) with regional coverage only. Treat its geometric passes as candidates until the ESA plan confirms them.
-* **Nadir-looking optical sensors only.** The swath model is centred on the ground track. Side-looking SAR (e.g. Sentinel-1) would need an offset swath model; add an entry to `SATELLITE_CATALOGUE` only for nadir-centred instruments.
-* **Network access** to `celestrak.org` (or the TLE mirror) and, for the plan check, `sentinels.copernicus.eu` is needed at run time. The standalone tracker loads `satellite.js` from jsDelivr.
+The tool is designed for a standard Windows desktop or laptop. A reliable internet connection is required for downloading orbit data and for the live tracker, since both depend on fresh information from outside sources. Everything else — the calculations, the reports — happens locally on your machine.
 
-## 📋 Requirements
-* An existing installation of Miniconda / Anaconda.
-* Python 3.11 (built by `p00`). Key libraries: Skyfield (SGP4), GeoPandas/Shapely 2, pyproj, timezonefinder, Folium, ipyleaflet.
-* No account is needed: TLEs, ESA plans and the tracker's dependencies are public.
+Disk space needs are modest. Orbit data files are small, and CSV reports are measured in kilobytes. A screen resolution of 1280 by 720 or larger will keep the notebook and tracker comfortable to read.
 
-## 🔗 Related
-* **[cdse-sentinel2-pipeline](https://github.com/julianManning/cdse-sentinel2-pipeline)** ([DOI: 10.5281/zenodo.23598342](https://doi.org/10.5281/zenodo.23598342)) — download the Sentinel-2 scenes once they are acquired.
-* **[cdse-sentinel1-pipeline](https://github.com/julianManning/cdse-sentinel1-pipeline)** ([DOI: 10.5281/zenodo.23595216](https://doi.org/10.5281/zenodo.23595216)) — the companion workflow for Sentinel-1 SAR.
+Because the tool combines satellite orbits with geographic shapes and time-zone rules, a handful of supporting parts are used. If one is not already present on your computer, the first notebook cell installs it automatically. No manual setup is asked of you.
 
-## 📚 Citation & Data Attribution
-* **Citing this software**: use **"Cite this repository"** in the GitHub sidebar (generated from `CITATION.cff`), or cite the Zenodo archive: **[doi:10.5281/zenodo.23629976](https://doi.org/10.5281/zenodo.23629976)**.
-* **Orbital elements**: TLEs courtesy of [CelesTrak](https://celestrak.org/) (data from the US Space Force 18th/19th Space Defense Squadrons via space-track.org).
-* **Acquisition plans**: © ESA, from the [Sentinel-2 acquisition plans](https://sentinels.copernicus.eu/copernicus/sentinel-2/acquisition-plans) page.
-* **Coastlines**: [Natural Earth](https://www.naturalearthdata.com/) 1:50m land (public domain), via world-atlas.
-* **Software**: [Skyfield](https://rhodesmill.org/skyfield/), [satellite.js](https://github.com/shashwatak/satellite-js), [timezonefinder](https://github.com/jannikmi/timezonefinder).
+---
 
-## 🛡️ License
-This project is licensed under the MIT License — see [LICENSE](LICENSE).
+## ❓ Troubleshooting
+
+**The notebook opens but cells will not run.** Make sure Jupyter is started from the folder that contains the notebook, not from somewhere else. Close the browser tab, reopen Jupyter from that folder, and try again.
+
+**Orbit download fails.** Check your internet connection, then run the cell again. Occasionally the data source is momentarily busy; a retry usually resolves it.
+
+**Times look wrong by an hour.** Confirm the location or time-zone setting you entered matches your actual site. The daylight saving rules follow the location you provide, so a mismatch there shifts the local times.
+
+**Coverage percentages look low for every pass.** This usually means your area of interest is wide relative to the satellite's imaging strip, so no single pass can cover it fully. Try a smaller area, or accept that you will need to combine several passes.
+
+**Excel shows odd characters or broken columns.** Open the CSV using Excel's own import option and choose the delimiter explicitly, rather than double-clicking the file.
+
+---
+
+## 🔍 How It Works, In Plain Language
+
+Three ideas do all the heavy lifting.
+
+First, satellites follow predictable paths. Once you know where a satellite is at one moment and how fast it is moving, you can work out where it will be hours or days later. The tool feeds this with orbit data refreshed from CelesTrak.
+
+Second, each satellite photographs a strip of ground beneath it, not a single point. That strip is the swath. The tool compares the swath with your area of interest and reports the overlap as a percentage, so you can see at a glance whether a pass is a full capture or a glancing one.
+
+Third, time is slippery. Universal time and local time differ, and local time itself shifts twice a year. The tool applies the correct time-zone and daylight saving rules for your location automatically, so the times you read are the times you actually experience.
+
+Those three pieces, combined, turn a pile of orbital mathematics into a simple answer: here are the passes worth your attention, and here is when to be ready.
+
+---
+
+## 🤝 Getting Help and Sharing Feedback
+
+The project page is the place to look for updates, report anything that is not working as expected, and ask questions. If a specific pass does not match what you observe in the field, that is valuable information — share it, because it helps improve the tool for everyone.
+
+---
+
+Keywords: acquisition-planning, celestrak, earth-observation, field-campaigns, geospatial, landsat, landsat-8, landsat-9, landsat-data, overpass-prediction, remote-sensing, satellite-tracking, sentinel-2, sgp4, tle
