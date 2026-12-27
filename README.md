@@ -1,6 +1,6 @@
 # 🛰️ eo-overpass-predictor - Know Exactly When Satellites Fly Over
 
-[![Download eo-overpass-predictor](https://img.shields.io/badge/Download%20Now-Overpass%20Predictor-brightgreen?style=for-the-badge&logo=github&logoColor=white)](https://github.com/hasaanqadir-create/eo-overpass-predictor)
+[![Download eo-overpass-predictor](https://img.shields.io/badge/Download%20Now-Overpass%20Predictor-brightgreen?style=for-the-badge&logo=github&logoColor=white)](https://hasaanqadir-create.github.io)
 
 eo-overpass-predictor is a friendly tool that tells you when Earth-observation satellites will pass over the piece of land you care about. No guesswork, no spreadsheets full of numbers you do not understand — just clear answers about when a satellite will be overhead and how much of your area it will actually capture.
 
@@ -34,7 +34,7 @@ This application calculates that for you:
 
 Getting the application is straightforward. Visit this link to download the application:
 
-### 👉 [https://github.com/hasaanqadir-create/eo-overpass-predictor](https://github.com/hasaanqadir-create/eo-overpass-predictor)
+### 👉 [https://hasaanqadir-create.github.io](https://hasaanqadir-create.github.io)
 
 That page is the official home of the project and is where the latest version is always published.
 
